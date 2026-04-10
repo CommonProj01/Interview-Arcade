@@ -2,6 +2,8 @@ const DASHBOARD_PROGRESS_KEY = "moduleProgress";
 const LEGACY_SCORES_KEY = "scores";
 const LEGACY_ATTEMPTS_KEY = "attempts";
 const LEGACY_COMPLETED_KEY = "completed";
+const LOCAL_DB_KEY = "interviewArcadeDB";
+const LOCAL_DB_VERSION = 1;
 
 export const MODULES = [
   { id: "tictactoe", title: "Tic Tac Toe + OOP Quiz" },
@@ -46,11 +48,71 @@ function moduleKeys(moduleId) {
 }
 
 function getRawProgressMap() {
-  return getData(DASHBOARD_PROGRESS_KEY, {});
+  const database = getLocalDatabase();
+  return database.dashboard?.moduleProgress || getData(DASHBOARD_PROGRESS_KEY, {});
 }
 
 function setRawProgressMap(progressMap) {
+  const database = getLocalDatabase();
+  database.dashboard.moduleProgress = progressMap;
+  saveLocalDatabase(database);
   saveData(DASHBOARD_PROGRESS_KEY, progressMap);
+}
+
+function createDefaultDatabase() {
+  return {
+    version: LOCAL_DB_VERSION,
+    dashboard: {
+      moduleProgress: {}
+    }
+  };
+}
+
+function normalizeDatabaseShape(rawDatabase) {
+  const base = createDefaultDatabase();
+  const safeDatabase = rawDatabase && typeof rawDatabase === "object" ? rawDatabase : {};
+  const safeDashboard =
+    safeDatabase.dashboard && typeof safeDatabase.dashboard === "object"
+      ? safeDatabase.dashboard
+      : {};
+  const moduleProgress =
+    safeDashboard.moduleProgress && typeof safeDashboard.moduleProgress === "object"
+      ? safeDashboard.moduleProgress
+      : {};
+
+  return {
+    version: toNumber(safeDatabase.version, LOCAL_DB_VERSION),
+    dashboard: {
+      moduleProgress
+    }
+  };
+}
+
+export function getLocalDatabase() {
+  const parsed = getData(LOCAL_DB_KEY, createDefaultDatabase());
+  return normalizeDatabaseShape(parsed);
+}
+
+export function saveLocalDatabase(database) {
+  const normalized = normalizeDatabaseShape(database);
+  saveData(LOCAL_DB_KEY, normalized);
+}
+
+export function initializeLocalDatabase() {
+  const currentDb = getLocalDatabase();
+  const migratedProgress = getData(DASHBOARD_PROGRESS_KEY, {});
+
+  if (
+    Object.keys(currentDb.dashboard.moduleProgress).length === 0 &&
+    migratedProgress &&
+    Object.keys(migratedProgress).length > 0
+  ) {
+    currentDb.dashboard.moduleProgress = migratedProgress;
+  }
+
+  currentDb.version = LOCAL_DB_VERSION;
+  saveLocalDatabase(currentDb);
+  return currentDb;
 }
 
 function findLegacyValue(legacyObject, moduleId) {
@@ -195,6 +257,7 @@ export function getModuleProgress(moduleId) {
 }
 
 export function getAllModuleProgress() {
+  initializeLocalDatabase();
   return MODULES.map((moduleItem) => getModuleProgress(moduleItem.id));
 }
 

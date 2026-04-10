@@ -242,6 +242,7 @@
 
       <div class="actions">
         <button class="btn" id="refreshDashboardButton" type="button">Refresh</button>
+        <button class="btn" id="seedDashboardButton" type="button">Load Dummy Data</button>
       </div>
     </section>
 
@@ -252,7 +253,9 @@
     import {
       getAllModuleProgress,
       getDashboardSummary,
-      getScorePercent
+      getScorePercent,
+      initializeLocalDatabase,
+      saveLocalDatabase
     } from "./scripts/storage.js";
 
     const completedModulesEl = document.getElementById("completedModules");
@@ -260,8 +263,34 @@
     const averageScoreEl = document.getElementById("averageScore");
     const modulesGridEl = document.getElementById("modulesGrid");
     const refreshButton = document.getElementById("refreshDashboardButton");
+    const seedButton = document.getElementById("seedDashboardButton");
+
+    function buildDummyProgress() {
+      const now = new Date().toISOString();
+      return {
+        tictactoe: { score: 8, maxScore: 10, attempts: 3, completed: true, lastPlayed: now },
+        memory: { score: 72, maxScore: 100, attempts: 4, completed: false, lastPlayed: now },
+        aptitude: { score: 6, maxScore: 10, attempts: 2, completed: false, lastPlayed: now },
+        resume: { score: 85, maxScore: 100, attempts: 1, completed: true, lastPlayed: now },
+        sql: { score: 5, maxScore: 10, attempts: 2, completed: false, lastPlayed: now },
+        riddles: { score: 9, maxScore: 10, attempts: 2, completed: true, lastPlayed: now },
+        "dsa-match": { score: 7, maxScore: 10, attempts: 3, completed: false, lastPlayed: now },
+        debug: { score: 4, maxScore: 10, attempts: 1, completed: false, lastPlayed: now },
+        feedback: { score: 100, maxScore: 100, attempts: 1, completed: true, lastPlayed: now },
+        dashboard: { score: 100, maxScore: 100, attempts: 5, completed: true, lastPlayed: now }
+      };
+    }
+
+    function seedDummyData() {
+      const db = initializeLocalDatabase();
+      db.dashboard.moduleProgress = buildDummyProgress();
+      saveLocalDatabase(db);
+      localStorage.setItem("moduleProgress", JSON.stringify(db.dashboard.moduleProgress));
+      renderDashboard();
+    }
 
     function renderDashboard() {
+      initializeLocalDatabase();
       const moduleProgress = getAllModuleProgress();
       const summary = getDashboardSummary(moduleProgress);
 
@@ -303,6 +332,7 @@
     }
 
     refreshButton.addEventListener("click", renderDashboard);
+    seedButton.addEventListener("click", seedDummyData);
     window.addEventListener("storage", renderDashboard);
     renderDashboard();
   </script>
